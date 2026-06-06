@@ -160,7 +160,7 @@ IN PROGRESS · PENDING · BLOCKED · DONE · ASSUMED · WAITING ON <who/what>
 
 ---
 
-## INSTANCE 1 — Backend API (FastAPI + Postgres)  ·  STATUS: PENDING
+## INSTANCE 1 — Backend API (FastAPI + Postgres)  ·  STATUS: DONE
 **Owns:** the entire backend service — FastAPI app, routes (`POST /api/links`, `GET /api/links`,
 `GET /api/links/{short_code}/stats`, `GET /{short_code}` redirect), Base62 short-code generation
 over the internal numeric id, click logging, the stats aggregation queries, the Postgres schema
@@ -192,7 +192,37 @@ ESCALATIONS section and flag `WAITING ON human`.
 Follow the `swarm-worker` runtime protocol for all shared-file, escalation, and git rules.
 
 **Work log:**
-(instance writes only here)
+- 2026-06-06T18:30Z — Instance 1. Confirmed ownership (backend service under `backend/`) and the
+  contracts I produce (1–5, consume none). Contracts read as FROZEN; built against them exactly.
+- 2026-06-06T18:35Z — Instance 1. Backend complete and self-tested. STATUS: DONE.
+  **What I built** (all under `backend/`):
+  - FastAPI app (`app/main.py`) — CORS for `FRONTEND_ORIGIN` (default `http://localhost:5173`),
+    idempotent `create_all` on startup, `APIError`→`{"error": ...}` handler, `/health`.
+  - Routes (`app/routers/links.py`): `POST /api/links` (Contract 1, 201/400),
+    `GET /api/links` (Contract 2, most-recent-first + `total_clicks`),
+    `GET /api/links/{short_code}/stats` (Contract 3, 200/404 JSON),
+    `GET /{short_code}` redirect (Contract 4, 302 + best-effort click log; unknown → friendly
+    HTML 404). Redirect catch-all registered LAST so it never shadows `/api/*`, `/health`, `/docs`.
+  - Base62 over `id + offset` (`app/base62.py`) — bijective, uniqueness inherited from PK; yields
+    5-char codes. Models `links`/`clicks` (`app/models.py`). Stats aggregation in Python
+    (`app/stats.py`): zero-filled contiguous daily buckets created_at→today UTC, top referrers
+    (empty/whitespace/missing Referer → `"direct"`, desc, max 10), device breakdown (rows ≥1 click).
+  - `short_url` built from `BASE_URL` (default `http://localhost:8000`) — frontend never constructs it.
+  - `docker-compose.yml` (Postgres + API), `db/init.sql` schema, `Dockerfile`, `.env.example`, README.
+  - **Tests** (`tests/`, 34 passing on in-memory SQLite, no Postgres needed): Base62 gen+uniqueness,
+    device detection, create/list, redirect + click logging **including the "logging fails →
+    redirect still 302" path**, stats aggregation. Also ran a live uvicorn smoke test against all
+    endpoints + CORS preflight — all contract shapes verified byte-for-byte.
+  - **Best-effort logging detail a merger should note**: redirect captures `long_url`/`id` into
+    locals *before* the click-logging try/except, because a logging-failure rollback expires the
+    ORM instance and a later lazy attribute load would raise `MissingGreenlet`.
+  - **ASSUMED (per contract, unchanged)**: `BASE_URL=http://localhost:8000`,
+    `FRONTEND_ORIGIN=http://localhost:5173`. No escalations — frozen contracts implemented as written.
+  - **Runtime note**: code is Python 3.9-compatible (used `typing.Optional` instead of `X | None`)
+    since the local interpreter is 3.9; Dockerfile pins 3.12. Behavior identical on both.
+  - **Contract surfaces a merger should double-check** against the real frontend: timestamps are
+    `...Z` second-precision; `clicks_over_time` always has ≥1 bucket; `device_breakdown` omits
+    zero-count categories; all errors are `{"error": "..."}` with codes 201/200/400/404.
 
 ---
 
