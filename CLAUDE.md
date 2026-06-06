@@ -196,7 +196,7 @@ Follow the `swarm-worker` runtime protocol for all shared-file, escalation, and 
 
 ---
 
-## INSTANCE 2 — Frontend Dashboard (React/Vite + Recharts)  ·  STATUS: PENDING
+## INSTANCE 2 — Frontend Dashboard (React/Vite + Recharts)  ·  STATUS: DONE
 **Owns:** the entire React (Vite) app — shorten form, recent-links list/table, per-link stats
 page (total clicks, clicks-over-time line chart, top-referrers list, device-breakdown chart via
 Recharts), the copy-to-clipboard button, API client layer, and the frontend API base-URL / dev
@@ -225,4 +225,37 @@ backend while building. You produce none. Point your API client at a configurabl
 Follow the `swarm-worker` runtime protocol for all shared-file, escalation, and git rules.
 
 **Work log:**
-(instance writes only here)
+
+- **2026-06-06 — Instance 2 — STATUS: DONE.** Built the full React (Vite + TS) app under
+  `frontend/`. All three views ship and self-test green against frozen-contract stubs.
+  - **Stack:** React 19 + TypeScript (strict) + Vite 6, React Router 7, Recharts 2, Vitest 3 +
+    Testing Library.
+  - **Contracts consumed (1, 2, 3, 5):** mirrored as types in `src/api/types.ts`; faithful
+    in-memory stub in `src/api/mocks.ts` (zero-filled contiguous daily buckets through today UTC,
+    `top_referrers` sorted desc + capped at 10, `device_breakdown` omits zero categories,
+    `"direct"` referrer, 400 on bad URL, 404 on unknown code, full `short_url`, ISO-8601-Z).
+    `src/api/client.ts` switches stub ⇄ real HTTP via `VITE_USE_MOCKS` and normalizes every
+    failure to one `ApiError` carrying the Contract-5 `{ error }` message + status.
+  - **Views:** shorten form (Contract 1, copy button, 400 handling), recent-links list
+    (Contract 2, most-recent-first, each row → `/stats/:short_code`), stats page (Contract 3:
+    total clicks KPI, clicks-over-time area chart, top-referrers bars, device-breakdown donut,
+    friendly 404). `short_url` is always rendered verbatim — never constructed client-side.
+  - **Frontend-owned config:** `vite.config.ts` dev-proxies `/api` → `http://localhost:8000`
+    (default), so no CORS needed in dev; `.env.example` documents `VITE_API_BASE_URL` /
+    `VITE_USE_MOCKS` / `VITE_PROXY_TARGET`. Default `VITE_USE_MOCKS=true` so the app runs fully
+    standalone (header shows a `demo data` badge).
+  - **Verified:** `npm run typecheck` clean · `npm test` 11/11 pass (contract conformance +
+    rendering) · `npm run build` succeeds (Recharts code-split onto the stats route) · dev server
+    boots and serves `/`, `/stats/:code` with no errors.
+  - **Routing note for the Reconciler:** the SPA namespaces its stats view under
+    `/stats/:short_code` to avoid colliding with the backend's root-level `/{short_code}` redirect
+    when both are eventually served behind one origin.
+  - **Contract surfaces a merger should double-check** at integration: the real backend's
+    `clicks_over_time` is contiguous + zero-filled (UI does not fill gaps); referrer `"direct"`
+    arrives as that literal string; `device_breakdown` may omit zero categories; error bodies use
+    `{ "error": "..." }` with 400/404 as specified.
+  - **No escalations.** Frozen contracts were sufficient to build the entire domain against stubs.
+  - **ASSUMED items:** stub uses `BASE_URL=http://localhost:8000` to render realistic
+    `short_url`s (matches the contract's ASSUMED default) — irrelevant once `VITE_USE_MOCKS=false`,
+    since the UI then displays whatever real `short_url` the API returns. SPA dev origin
+    `http://localhost:5173` (matches the contract's ASSUMED CORS origin).
