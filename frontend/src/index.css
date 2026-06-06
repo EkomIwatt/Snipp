@@ -1,0 +1,232 @@
+/* ============================================================================
+   Snipp — design tokens & base styles
+   Direction: refined dark "editorial-utilitarian". Near-black canvas, a single
+   sharp chartreuse accent (the "snip"), characterful Bricolage Grotesque display
+   over a quiet Archivo body, JetBrains Mono for codes & URLs.
+   ========================================================================== */
+
+:root {
+  /* — surfaces — */
+  --bg: #0b0c0e;
+  --bg-grain: #0e0f12;
+  --surface: #141619;
+  --surface-2: #1b1e22;
+  --surface-hover: #20242a;
+  --line: #262a30;
+  --line-strong: #343a42;
+
+  /* — ink — */
+  --ink: #f3f5f2;
+  --ink-soft: #aeb4ad;
+  --ink-mute: #767c78;
+
+  /* — accent: chartreuse "snip" — */
+  --accent: #c8f04d;
+  --accent-press: #b6dd3f;
+  --accent-ink: #161a07; /* text on accent */
+  --accent-glow: rgba(200, 240, 77, 0.16);
+
+  /* — semantic — */
+  --danger: #ff6b6b;
+  --danger-bg: rgba(255, 107, 107, 0.1);
+  --danger-line: rgba(255, 107, 107, 0.35);
+  --ok: #7ee0a7;
+
+  /* — chart series (accessible, distinct hues) — */
+  --c-desktop: #c8f04d;
+  --c-mobile: #5ec8f0;
+  --c-tablet: #d98cf0;
+  --c-unknown: #6b7280;
+
+  /* — type — */
+  --font-display: "Bricolage Grotesque", Georgia, serif;
+  --font-body: "Archivo", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  /* — geometry — */
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 18px;
+  --r-pill: 999px;
+
+  /* — z-scale — */
+  --z-base: 10;
+  --z-sticky: 20;
+  --z-toast: 50;
+
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  background-color: var(--bg);
+  /* atmospheric depth: a soft accent bloom top-left + faint grain texture */
+  background-image:
+    radial-gradient(
+      900px 500px at 12% -10%,
+      var(--accent-glow),
+      transparent 60%
+    ),
+    radial-gradient(
+      700px 600px at 100% 0%,
+      rgba(94, 200, 240, 0.06),
+      transparent 55%
+    );
+  background-attachment: fixed;
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  margin: 0;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+/* — shared utility primitives — */
+
+.mono {
+  font-family: var(--font-mono);
+  font-feature-settings: "ss01", "ss02";
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+}
+
+.muted {
+  color: var(--ink-soft);
+}
+
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--ink-mute);
+}
+
+/* Buttons -------------------------------------------------------------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: var(--r-pill);
+  border: 1px solid transparent;
+  font-weight: 600;
+  font-size: 0.95rem;
+  transition:
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease,
+    transform 0.06s ease;
+}
+.btn:active {
+  transform: translateY(1px);
+}
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.btn-accent {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.btn-accent:not(:disabled):hover {
+  background: var(--accent-press);
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--ink);
+  border-color: var(--line-strong);
+}
+.btn-ghost:not(:disabled):hover {
+  background: var(--surface-hover);
+  border-color: var(--ink-mute);
+}
+
+/* spinner for loading buttons / sections */
+.spinner {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  animation: spin 0.7s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* page entrance — staggered fade/rise */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.rise {
+  animation: rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
