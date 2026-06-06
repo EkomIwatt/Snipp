@@ -39,7 +39,7 @@ IN PROGRESS · PENDING · BLOCKED · DONE · ASSUMED · WAITING ON <who/what>
 
 ---
 
-## INTERFACE CONTRACTS  —  STATUS: PROPOSED
+## INTERFACE CONTRACTS  —  STATUS: FROZEN
 <!-- Becomes FROZEN only on human ratification. After that: no edits without the human. -->
 
 **Conventions (apply to every contract below):**
