@@ -21,9 +21,13 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Snipp API", version="1.0.0", lifespan=lifespan)
 
+# FRONTEND_ORIGIN may be a single origin (dev) or a comma-separated list (prod:
+# the Vercel production domain plus any preview domains). Split + trim either way.
+_allowed_origins = [o.strip() for o in settings.frontend_origin.split(",") if o.strip()]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[settings.frontend_origin],
+    allow_origins=_allowed_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
