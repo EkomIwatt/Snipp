@@ -118,6 +118,74 @@ npm install && npm run dev                         # UI on :5173, /api proxied t
 The contract conformance and both test suites give high confidence this round-trip works; it
 remains the one check to perform on a machine with Docker.
 
+> **Update — resolved in production.** This round-trip has since been verified **live in the
+> cloud** (not just locally): create → 302 redirect → click logging → stats, all against a real
+> hosted Postgres. See Section 7 for the deployment and a live smoke-test confirming every
+> contract on the running services.
+
+## 7. Live deployment — the three-layer cloud architecture
+
+Snipp is deployed publicly on free tiers, with the same backend/frontend seam from the build
+becoming a clean three-platform split: a static frontend, a live API server, and a managed
+database — each hosted by a service suited to that layer.
+
+```
+   visitor's browser
+        │
+        ▼
+  ┌───────────────────────────┐
+  │  VERCEL                    │  snipp-kappa.vercel.app
+  │  Serves the React UI       │  the page you see + interact with
+  └───────────────────────────┘
+        │  fetch /api/...  (HTTPS, cross-origin → CORS)
+        ▼
+  ┌───────────────────────────┐
+  │  RENDER                    │  snipp-api.onrender.com
+  │  Runs the FastAPI server   │  the logic: routes, redirect, aggregation
+  └───────────────────────────┘
+        │  SQL
+        ▼
+  ┌───────────────────────────┐
+  │  NEON                      │  managed Postgres (eu-central-1)
+  │  Stores links + clicks     │  durable memory, independent of restarts
+  └───────────────────────────┘
+```
+
+| Platform | Hosts | Role in Snipp | Analogy |
+|----------|-------|---------------|---------|
+| **Vercel** | The **frontend** (Instance 2). Builds `frontend/` with `npm run build` and serves the static React/Vite bundle over a global CDN. | The **face** — shorten form, recent-links list, stats page + charts. Holds no data and no business logic; every action becomes an HTTP call to Render. Owns `vercel.json` (SPA rewrite) and `VITE_API_BASE_URL`. | Storefront + counter |
+| **Render** | The **backend** (Instance 1). Runs the always-listening FastAPI process. | The **brain** — validates URLs, generates Base62 codes, issues the **302 redirect**, logs clicks, computes stats. The only layer that talks to the database, and the host the short links themselves point at (`/{short_code}` resolves here). | Kitchen / back office |
+| **Neon** | The **database**. Managed Postgres storing the `links` and `clicks` tables. | The **memory** — persists all data across Render restarts/redeploys/sleeps. No logic; just stores and returns rows. Its separation is *why* data survived the several backend redeploys during deployment. | Filing cabinet / warehouse |
+
+**Why three platforms, not one box:** each layer has different needs — a static frontend wants a
+cheap global CDN (Vercel), a live process needs an always-on runtime (Render), and data needs
+durable managed storage (Neon). The split also lets each redeploy independently: the Render
+backend was redeployed several times during go-live (Python pin, CORS fix) without touching
+Vercel or losing a single row in Neon. That independence is also *why* the CORS step exists — the
+frontend (Vercel origin) and backend (Render origin) are genuinely separate servers, so the
+backend must explicitly trust the frontend's origin via `FRONTEND_ORIGIN`.
+
+**One full request, end to end** — opening a stats page:
+1. **Vercel** serves the React app to the browser.
+2. The app calls `GET /api/links/{code}/stats` on **Render**.
+3. **Render** runs `SELECT`s against **Neon**, aggregates into daily buckets / referrers / devices.
+4. Render returns JSON → the Vercel-served React renders the charts.
+
+Clicking the short link itself (`/{code}`) skips Vercel entirely — straight to **Render**, which
+records the click in **Neon** and 302-redirects to the original URL.
+
+**Deployment gotchas worth recording** (each likely to recur on the other projects in the ladder):
+- **Render defaulted to Python 3.14**, which has no prebuilt `pydantic-core` wheel → source build
+  failed on a read-only FS. Fixed by pinning **3.12.8** (`backend/.python-version` + `PYTHON_VERSION`).
+- **Hosted Postgres URLs** (Neon's `postgresql://…?sslmode=require&channel_binding=require`) aren't
+  asyncpg-compatible as-is. `database.py` now normalizes them (forces `+asyncpg`, enables SSL,
+  strips the libpq-only query args); local/SQLite URLs pass through untouched.
+- **CORS origin must be the *exact* live Vercel URL** — Vercel appended `-kappa`
+  (`snipp-kappa.vercel.app`), not the assumed bare name; the mismatch surfaced as a misleading
+  "can't reach the API" box until `FRONTEND_ORIGIN` was corrected.
+
+Full runbook: `DEPLOY.md`.
+
 ---
 
 *Coordination file: `CLAUDE.md`. Branches preserved: `instance/backend`, `instance/frontend`
