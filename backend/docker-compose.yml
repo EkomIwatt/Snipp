@@ -1,3 +1,10 @@
+# Pin the project name. Without it Compose derives one from the parent directory
+# -- "backend" -- which every project in this ladder shares, so two of them
+# collide over container names, image tags and volumes. That actually happened:
+# a build in a sibling project re-tagged this project's backend-api:latest and
+# removed its db container.
+name: snipp
+
 services:
   db:
     image: postgres:16-alpine
